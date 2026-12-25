@@ -34,8 +34,7 @@ for c = 1:ncolors
     v = zeros(n, 1);
     v(colors == c) = 1;
     gp = gradf(x + h * v);
-    gp = gp(:);
-    dg = (gp - g0) / h;
+    dg = (gp(:) - g0) / h;
 
     cols = find(colors == c);
     m = numel(cols);

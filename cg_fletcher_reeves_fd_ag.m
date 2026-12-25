@@ -2,7 +2,7 @@ function [xk, fk, gradfk_norm, k, xseq, btseq, fkseq, gradfseq] = ...
     cg_fletcher_reeves_fd_ag(x0, f, h, alpha0, ...
     kmax, tolgrad, c1, rho, btmax)
 % Fletcher-Reeves with backtracking. Same iteration as cg_fletcher_reeves.
-% The gradient is a forward difference of f (non-diagonal Hessian function).
+% The gradient is a central difference of f (non-diagonal Hessian function).
 % This method does not use the Hessian, so there is no _eg_aH / _ag_aH
 % variant: only _ag.
 %
@@ -17,16 +17,15 @@ gradf = @(x) fd_grad_problem76(x, h);
 end
 
 function g = fd_grad_problem76(x, h)
-% g_i = (f(x + h e_i) - f(x)) / h.
-% Raising x_i by h changes only r_i and r_{i-1}, so the other terms cancel.
+% g_i = (f(x + h e_i) - f(x - h e_i)) / (2 h).
+% Moving x_i by ±h changes only r_i and r_{i-1}, so the other terms cancel.
 x = x(:);
 xnext = [x(2:end); x(1)];
 xprev = [x(end); x(1:end-1)];
 r = x - 0.1 * xnext.^2;
 rprev = [r(end); r(1:end-1)];
 
-r_i = r + h;
-r_prev = xprev - (x + h).^2 / 10;
-df = 0.5 * ((r_i.^2 - r.^2) + (r_prev.^2 - rprev.^2));
-g = df / h;
+df = 0.5 * (((r + h).^2 - (r - h).^2) + ...
+    ((xprev - (x + h).^2 / 10).^2 - (xprev - (x - h).^2 / 10).^2));
+g = df / (2 * h);
 end

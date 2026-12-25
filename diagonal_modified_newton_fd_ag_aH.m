@@ -5,7 +5,7 @@ function [xk, fk, gradfk_norm, k, xseq, btseq, fkseq, gradfseq] = ...
 % Approximated gradient and approximated diagonal Hessian (_ag_aH), both from f.
 % The Hessian is a second difference of f, not a difference of the approximate gradient.
 %
-% h_grad : forward-difference step for the gradient.
+% h_grad : central-difference step for the gradient.
 % h_hess : step of (f(x+h e_i) - 2 f(x) + f(x-h e_i)) / h^2.
 % f must be the diagonal-Hessian assignment function with p = 0 (gamma = 1),
 %   f(x) = sum_i i * (1 - cos(x_i) + sin(x_{i-1}) - sin(x_{i+1})),
@@ -19,8 +19,9 @@ Hessf = @(x) fd_hess_diagonal_from_f(x, h_hess);
 end
 
 function g = fd_grad_diagonal(x, h)
+% g_i = (phi_i(x_i + h) - phi_i(x_i - h)) / (2 h).
 x = x(:);
-g = (phi_diagonal(x + h) - phi_diagonal(x)) / h;
+g = (phi_diagonal(x + h) - phi_diagonal(x - h)) / (2 * h);
 end
 
 function d = fd_hess_diagonal_from_f(x, h)

@@ -1,14 +1,17 @@
 %% POLAK-RIBIERE, DIFFERENZE FINITE (2.1, punto 4)
-% Stessi parametri di es2_1.m, sulla funzione a Hessiana diagonale.
-% Il precondizionatore è la diagonale approssimata:
+% Funzione a Hessiana diagonale. Il precondizionatore è la diagonale approssimata:
 %   gradiente esatto  -> differenza in avanti del gradiente esatto;
-%   gradiente approssimato -> differenza seconda di f, non del gradiente approssimato.
+%   gradiente approssimato -> differenza centrata di f, e differenza seconda
+%   centrata di f per l'Hessiana, non del gradiente approssimato.
+% Passi scelti tra quelli del PDF. Parametri uguali a es2_1.m.
 clear;
 %clc;
 fprintf("Polak-Ribiere, finite differences (diagonal Hessian)\n");
 
 ns = [2, 1e3, 1e5];
-hs = [1e-12, 1e-8, 1e-4];
+h_hess_eg = [1e-12, 1e-4, 1e-8];
+h_grad_ag = [1e-12, 1e-4, 1e-4];
+h_hess_ag = [1e-4, 1e-4, 1e-4];
 
 alpha0 = 1;
 kmax = 1000;
@@ -26,32 +29,23 @@ for j = 1:length(ns)
     gradf = @(x) [ i(1:end-1) .* sin(x(1:end-1)) + 2 * cos(x(1:end-1)); ...
                    i(end)     .* sin(x(end))     - (i(end) - 1) * cos(x(end)) ];
 
-    for t = 1:length(hs)
-        h_hess = hs(t);
-        Hessf = @(x) fd_hess_diagonal_from_grad(x, gradf, h_hess);
-        tic;
-        [~, fk, gradfk_norm, k, ~, ~, ~, gradfseq] = cg_polak_ribiere( ...
-            x0, f, gradf, Hessf, alpha0, kmax, tolgrad, c1, rho, btmax);
-        tempo = toc;
-        fprintf("eg_aH | h_Hess = %.0e | n = %-6d | k = %-4d | f(xk) = %.3e | grad.norm = %.3e | %s | rate = %.3e | %.3f s\n", ...
-            h_hess, n, k, fk, gradfk_norm, stop_reason(gradfk_norm, k, kmax, tolgrad), ...
-            last_grad_ratio(gradfseq), tempo);
-    end
+    Hessf = @(x) fd_hess_diagonal_from_grad(x, gradf, h_hess_eg(j));
+    tic;
+    [~, fk, gradfk_norm, k, ~, ~, ~, gradfseq] = cg_polak_ribiere( ...
+        x0, f, gradf, Hessf, alpha0, kmax, tolgrad, c1, rho, btmax);
+    tempo = toc;
+    fprintf("n = %-6d | grad = true | h_grad = - | Hess = FD | h_Hess = %.0e | grad.norm = %.3e | iters = %-4d | max.iters = %d | %s | rate = %.3e | f(xk) = %.3e | %.3f s\n", ...
+        n, h_hess_eg(j), gradfk_norm, k, kmax, stop_reason(gradfk_norm, k, kmax, tolgrad), ...
+        last_grad_ratio(gradfseq), fk, tempo);
 
-    for tg = 1:length(hs)
-        h_grad = hs(tg);
-        for th = 1:length(hs)
-            h_hess = hs(th);
-            Hessf = @(x) fd_hess_diagonal_from_f(x, h_hess);
-            tic;
-            [~, fk, gradfk_norm, k, ~, ~, ~, gradfseq] = cg_polak_ribiere_fd_ag( ...
-                x0, f, Hessf, h_grad, alpha0, kmax, tolgrad, c1, rho, btmax);
-            tempo = toc;
-            fprintf("ag_aH | h_grad = %.0e | h_Hess = %.0e | n = %-6d | k = %-4d | f(xk) = %.3e | grad.norm = %.3e | %s | rate = %.3e | %.3f s\n", ...
-                h_grad, h_hess, n, k, fk, gradfk_norm, stop_reason(gradfk_norm, k, kmax, tolgrad), ...
-                last_grad_ratio(gradfseq), tempo);
-        end
-    end
+    Hessf = @(x) fd_hess_diagonal_from_f(x, h_hess_ag(j));
+    tic;
+    [~, fk, gradfk_norm, k, ~, ~, ~, gradfseq] = cg_polak_ribiere_fd_ag( ...
+        x0, f, Hessf, h_grad_ag(j), alpha0, kmax, tolgrad, c1, rho, btmax);
+    tempo = toc;
+    fprintf("n = %-6d | grad = FD | h_grad = %.0e | Hess = FD | h_Hess = %.0e | grad.norm = %.3e | iters = %-4d | max.iters = %d | %s | rate = %.3e | f(xk) = %.3e | %.3f s\n", ...
+        n, h_grad_ag(j), h_hess_ag(j), gradfk_norm, k, kmax, stop_reason(gradfk_norm, k, kmax, tolgrad), ...
+        last_grad_ratio(gradfseq), fk, tempo);
 end
 
 function d = fd_hess_diagonal_from_grad(x, gradf, h)
@@ -83,7 +77,7 @@ end
 end
 
 function result = stop_reason(gradfk_norm, k, kmax, tolgrad)
-if gradfk_norm < tolgrad
+if isfinite(gradfk_norm) && gradfk_norm < tolgrad
     result = "minimum";
 elseif k >= kmax
     result = "max iters";

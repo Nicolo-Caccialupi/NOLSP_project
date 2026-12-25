@@ -5,7 +5,7 @@ function [xk, fk, gradfk_norm, k, xseq, btseq, fkseq, gradfseq] = ...
 % Approximated gradient and approximated Hessian (_ag_aH), both from f.
 % The Hessian is not obtained by differentiating the approximate gradient.
 %
-% h_grad  : forward-difference step for the gradient.
+% h_grad  : central-difference step for the gradient.
 % h_hess  : step for the second differences (diagonal uses ±h_hess).
 % f must be the assignment function with non-diagonal Hessian,
 %   f(x) = 1/2 * sum_i (x_i - x_{i+1}^2/10)^2, with x_{n+1} = x_1.
@@ -18,17 +18,16 @@ Hessf = @(x) fd_hess_problem76_from_f(x, h_hess);
 end
 
 function g = fd_grad_problem76(x, h)
-% g_i = (f(x + h e_i) - f(x)) / h. Only r_i and r_{i-1} change.
+% g_i = (f(x + h e_i) - f(x - h e_i)) / (2 h). Only r_i and r_{i-1} change.
 x = x(:);
 xnext = [x(2:end); x(1)];
 xprev = [x(end); x(1:end-1)];
 r = x - 0.1 * xnext.^2;
 rprev = [r(end); r(1:end-1)];
 
-r_i = r + h;
-r_prev = xprev - (x + h).^2 / 10;
-df = 0.5 * ((r_i.^2 - r.^2) + (r_prev.^2 - rprev.^2));
-g = df / h;
+df = 0.5 * (((r + h).^2 - (r - h).^2) + ...
+    ((xprev - (x + h).^2 / 10).^2 - (xprev - (x - h).^2 / 10).^2));
+g = df / (2 * h);
 end
 
 function H = fd_hess_problem76_from_f(x, h)
